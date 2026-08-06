@@ -1,8 +1,8 @@
 # CI/CD templates
 
-`./ptc-cli.sh init` prints the right one of these for your project, already pinned to the CLI version you ran it with. The copies below are for reference.
+`./ptc-cli.sh init` detects your provider and prints one of these, already pinned to the CLI version you ran it with. The copies here are the same recipes with two refinements it does not print: a `paths:` trigger on the GitHub side and a `sha256sum` check on the GitLab side. Both are called out where they appear.
 
-Both recipes are **loop-safe**: the translation result lands on a stable `ptc/translations` branch as a pull/merge request, and that branch is not a trigger branch, so a translation commit cannot start another translation run.
+Both recipes are **loop-safe** without those refinements: the translation result lands on a stable `ptc/translations` branch as a pull/merge request, and that branch is not a trigger branch, so a translation commit cannot start another translation run.
 
 ---
 
@@ -22,7 +22,7 @@ name: Translate
 on:
   push:
     branches: [main]
-    paths: ['locales/en.json']   # your SOURCE files — this is the loop guard
+    paths: ['locales/en.json']   # your SOURCE files — a second guard, see below
   workflow_dispatch: {}
 
 permissions:
@@ -40,7 +40,7 @@ jobs:
           create-pr: true
 ```
 
-`api-token` is the only input you must pass. A `.ptc-config.yml` committed at the repository root is picked up on its own; with no config at all the action runs `ptc init` and translates what it detects.
+`api-token` is the only input you must pass. A `.ptc-config.yml` committed at the repository root is picked up on its own; with no config at all the action runs `ptc init` and translates what it detects. (`ptc init` prints this workflow with an explicit `config-file:` and without the `paths:` trigger — the trigger above narrows the runs to source changes, which is worth keeping.)
 
 Worth adding: `pr-token: ${{ secrets.PTC_PR_TOKEN }}`, a PAT or GitHub App token, so the translation PR triggers your own checks — a PR opened with the default `GITHUB_TOKEN` does not.
 
@@ -66,9 +66,11 @@ ptc-translate:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
   before_script:
-    - apk add --no-cache bash curl git jq
+    - apk add --no-cache bash curl git unzip
   script:
     - curl -fsSL https://raw.githubusercontent.com/OnTheGoSystems/ptc-cli/v1.0.3/ptc-cli.sh -o ptc-cli.sh
+    # `ptc init` does not print this line; add it and you get the same integrity
+    # guarantee the GitHub action gets from vendoring the script.
     - echo "87efed00bd9345b9a4d5fb1972d8d53525246f6a2a4e6a48ae7d20d67e41362a  ptc-cli.sh" | sha256sum -c -
     - chmod +x ptc-cli.sh
     - ./ptc-cli.sh --config-file .ptc-config.yml
@@ -95,7 +97,7 @@ The snippet reads `PTC_GIT_PUSH_TOKEN` and falls back to `CI_JOB_TOKEN`, so the 
 
 The commit carries `[skip ci]` — the only skip token GitLab honours. `[skip translations]` and similar do nothing here.
 
-**Alpine note:** the CLI needs `bash`, `curl`, `git` and `jq`; a bare `alpine` image has none of them, which is what the `before_script` is for.
+**Alpine note:** a bare `alpine:3.22` has no `bash` and no `curl`, which is what the `before_script` is for. `git` is installed for the push step at the end of the job, not for the CLI — every call the CLI makes to `git` is guarded and falls back. `jq` is never invoked at all; it used to be on this line and is not needed. `unzip` unpacks the downloaded translations: alpine already provides it as a busybox applet, so it is named only to keep the job working if you swap the image for one that does not.
 
 ---
 

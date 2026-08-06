@@ -16,4 +16,4 @@ Whole working projects. For a job you can paste straight into an existing pipeli
 
 ---
 
-**GitLab users:** there is no public GitLab sample project yet. Use the GitLab job from **[CI/CD templates](CI-CD-templates)** — it is the same recipe `ptc-cli init` prints, and it covers the two things a GitLab pipeline needs that a GitHub one does not: an Alpine image with `bash`/`curl`/`git`/`jq`, and a push token that may write to the repository.
+**GitLab users:** there is no public GitLab sample project yet. Use the GitLab job from **[CI/CD templates](CI-CD-templates)** — it is the same recipe `ptc-cli init` prints, and it covers the two things a GitLab pipeline needs that a GitHub one does not: an Alpine image with `bash`/`curl` installed (plus `git` for the push), and a push token that may write to the repository.
